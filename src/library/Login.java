@@ -36,7 +36,7 @@ public final class Login extends JFrame {
         if(name.isEmpty()||pass.isEmpty()){ message.setText("Enter your username and password."); return; }
         submit.setEnabled(false); message.setText("Signing in…");
         new SwingWorker<Integer,Void>() { protected Integer doInBackground() throws Exception {
-            try(Connection c=DatabaseManager.getConnection(); PreparedStatement p=c.prepareStatement("SELECT id,password,is_admin,must_change_password FROM users WHERE username=?")) {
+            try(Connection c=DatabaseManager.getConnection(); PreparedStatement p=c.prepareStatement("SELECT id,password,is_admin,must_change_password FROM users WHERE username=? AND active=TRUE")) {
                 p.setString(1,name); try(ResultSet r=p.executeQuery()) { if(!r.next()||r.getBoolean("is_admin")!=admin||!Passwords.verify(pass,r.getString("password"))) return 0;
                     String stored=r.getString("password"); if(!Passwords.isHash(stored)) try(PreparedStatement u=c.prepareStatement("UPDATE users SET password=? WHERE id=? AND BINARY password=BINARY ?")){u.setString(1,Passwords.hash(pass));u.setInt(2,r.getInt("id"));u.setString(3,stored);if(u.executeUpdate()!=1)throw new SQLException("Account changed; retry login.");}
                     return r.getBoolean("must_change_password")?2:1;

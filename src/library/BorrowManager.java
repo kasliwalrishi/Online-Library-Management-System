@@ -4,10 +4,14 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.event.*;
 import java.sql.*;
+import com.github.lgooddatepicker.components.DatePicker;
+import com.github.lgooddatepicker.components.DatePickerSettings;
+import java.time.LocalDate;
 
 public class BorrowManager extends JFrame {
     
-    private JTextField bookTitleField, bookAuthorField, dueDateField; 
+    private JTextField bookTitleField, bookAuthorField;
+    private DatePicker dueDateField; 
     private JButton borrowButton; 
     private String username; 
     private int bookId; 
@@ -24,14 +28,14 @@ public class BorrowManager extends JFrame {
         JLabel titleLabel = new JLabel("Book Title:");
         bookTitleField = new JTextField(bookTitle);
         bookTitleField.setEditable(false);
-        add(bookTitleField);
 
         JLabel authorLabel = new JLabel("Book Author:");
         bookAuthorField = new JTextField(bookAuthor);
         bookAuthorField.setEditable(false);
 
         JLabel dueDateLabel = new JLabel("Due Date (YYYY-MM-DD):");
-        dueDateField = new JTextField(10);
+        dueDateField = createDatePicker();
+        dueDateField.setDate(LocalDate.now().plusDays(14));
 
         borrowButton = new JButton("Borrow Book");
         borrowButton.addActionListener(new BorrowBookAction());
@@ -49,30 +53,23 @@ public class BorrowManager extends JFrame {
         setVisible(true);
     }
 
+    static DatePicker createDatePicker() {
+        DatePickerSettings settings = new DatePickerSettings();
+        settings.setAllowEmptyDates(false);
+        DatePicker picker = new DatePicker(settings);
+        settings.setDateRangeLimits(LocalDate.now(), null);
+        return picker;
+    }
+
     private class BorrowBookAction implements ActionListener {
         @Override
         public void actionPerformed(ActionEvent e) {
-            String dueDateText = dueDateField.getText().trim();
-            if (dueDateText.isEmpty()) {
-                JOptionPane.showMessageDialog(BorrowManager.this, "Please enter a due date!", "Error", JOptionPane.ERROR_MESSAGE);
+            LocalDate dueDate = dueDateField.getDate();
+            if (dueDate == null || dueDate.isBefore(LocalDate.now())) {
+                JOptionPane.showMessageDialog(BorrowManager.this, "Select a valid due date on or after today.", "Error", JOptionPane.ERROR_MESSAGE);
                 return;
             }
-
-            if (!dueDateText.matches("\\d{4}-\\d{2}-\\d{2}")) {
-                JOptionPane.showMessageDialog(BorrowManager.this, "Invalid due date format. Use YYYY-MM-DD.", "Error", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-
-            try {
-                java.time.LocalDate dueDate = java.time.LocalDate.parse(dueDateText);
-                if (dueDate.isBefore(java.time.LocalDate.now())) {
-                    JOptionPane.showMessageDialog(BorrowManager.this, "Due date must be in the future!", "Error", JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
-            } catch (Exception ex) {
-                JOptionPane.showMessageDialog(BorrowManager.this, "Invalid date entered.", "Error", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
+            String dueDateText = dueDate.toString();
 
             try (Connection conn = DatabaseManager.getConnection()) {
                 conn.setAutoCommit(false);
