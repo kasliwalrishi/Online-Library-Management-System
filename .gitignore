@@ -1,0 +1,9 @@
+
+build/
+dist/
+*.class
+lib/
+screenshots-verification/
+nbproject/private/
+Receipt_*.txt
+LibraryReport.txt
