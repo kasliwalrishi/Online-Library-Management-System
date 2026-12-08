@@ -11,7 +11,16 @@ public final class Login extends JFrame {
   private final JButton submit = new JButton("Sign in");
   private final JLabel message = new JLabel(" ");
 
-  public Login() {
+  static void open() {
+    if (!SwingUtilities.isEventDispatchThread()) {
+      SwingUtilities.invokeLater(Login::open);
+      return;
+    }
+    Theme.install();
+    new Login();
+  }
+
+  private Login() {
     super("Library | Sign in");
     setDefaultCloseOperation(EXIT_ON_CLOSE);
     setMinimumSize(new Dimension(800, 520));

@@ -64,9 +64,10 @@ Portable ZIP backups contain database rows and uploaded ebook bytes (120 MB expa
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\test-dev.ps1
 powershell -ExecutionPolicy Bypass -File .\test-dev.ps1 -Network
+powershell -ExecutionPolicy Bypass -File .\test-dev.ps1 -Ui
 ```
 
-Tests are restricted to the development database. They create uniquely named QA records; completed test books are archived and test members disabled, preserving audit history. The network option checks live Open Library metadata/covers/cache and Gutenberg OPDS. A live keyed Google Books response is not yet verified.
+Tests are restricted to the development database. They create uniquely named QA records; completed test books are archived and test members disabled, preserving audit history. The network option checks live Open Library metadata/covers/cache and Gutenberg OPDS. The UI option opens test windows and checks theme switching, Admin/Member login and logout, and component contrast on the development database. A live keyed Google Books response is not yet verified.
 
 `test/library/VisualSmoke.java` verifies passwords and selected roles before launching actual dashboards with clearly named QA accounts. It is test code and is not compiled by the normal launcher. Actual application screenshots are saved locally in `screenshots-verification/v2/` (Git-ignored). See CHECKLIST for tested screens and remaining visual checks.
 

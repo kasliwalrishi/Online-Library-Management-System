@@ -15,7 +15,7 @@ final class ModernDashboard extends JFrame {
   private final Map<String, JComponent> loaded = new HashMap<>();
   private final JLabel heading = Ui.title("Overview", 22);
   private final JTextField search = new JTextField();
-  private boolean dark;
+  private final JPanel root = new JPanel(new BorderLayout(20, 0));
 
   ModernDashboard(String username, boolean admin) {
     super("Library One | " + (admin ? "Admin" : "Member"));
@@ -25,8 +25,7 @@ final class ModernDashboard extends JFrame {
     setMinimumSize(new Dimension(1050, 700));
     setSize(1440, 900);
     setLocationRelativeTo(null);
-    JPanel root = new JPanel(new BorderLayout(20, 0));
-    root.setBackground(Ui.BG);
+    root.setBackground(Theme.workspace());
     root.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
     sidebar.setPreferredSize(new Dimension(245, 0));
     JPanel brand = Ui.panel(new GridLayout(0, 1, 0, 8));
@@ -92,15 +91,7 @@ final class ModernDashboard extends JFrame {
         theme = new JMenuItem("Switch light / dark"),
         out = new JMenuItem("Log out");
     my.addActionListener(e -> showPage("Profile"));
-    theme.addActionListener(
-        e -> {
-          dark = !dark;
-          if (dark) Theme.dark();
-          else Theme.install();
-          root.setBackground(dark ? new Color(29, 29, 35) : Ui.BG);
-          SwingUtilities.updateComponentTreeUI(this);
-          showPage(heading.getText());
-        });
+    theme.addActionListener(e -> switchTheme());
     out.addActionListener(e -> logout());
     menu.add(my);
     menu.add(theme);
@@ -135,13 +126,14 @@ final class ModernDashboard extends JFrame {
           .setBackground(
               selected ? Ui.PURPLE : new Color(UIManager.getColor("Panel.background").getRGB()));
       e.getValue()
-          .setForeground(selected ? Color.WHITE : dark ? new Color(205, 198, 216) : Ui.MUTED);
+          .setForeground(
+              selected ? Color.WHITE : Theme.isDark() ? new Color(205, 198, 216) : Ui.MUTED);
       e.getValue()
           .putClientProperty(
               "FlatLaf.style",
               selected
                   ? "hoverBackground:#7E638F;focusedBackground:#6F5580"
-                  : dark
+                  : Theme.isDark()
                       ? "hoverBackground:#48424D;focusedBackground:#48424D"
                       : "hoverBackground:#EEEAF3;focusedBackground:#EEEAF3");
     }
@@ -210,10 +202,23 @@ final class ModernDashboard extends JFrame {
     layout.show(pages, name);
   }
 
-  private void logout() {
+  void switchTheme() {
+    if (Theme.isDark()) Theme.install();
+    else Theme.dark();
+    root.setBackground(Theme.workspace());
+    showPage(heading.getText());
+    root.revalidate();
+    root.repaint();
+  }
+
+  void logout() {
+    if (!SwingUtilities.isEventDispatchThread()) {
+      SwingUtilities.invokeLater(this::logout);
+      return;
+    }
     for (Window w : getOwnedWindows())
       w.dispatchEvent(new java.awt.event.WindowEvent(w, java.awt.event.WindowEvent.WINDOW_CLOSING));
     dispose();
-    new Login();
+    Login.open();
   }
 }
