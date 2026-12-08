@@ -7,6 +7,7 @@ public final class V2OverviewTest {
         var before=OverviewPanel.read("user",false);
         var book=new DigitalService.Book("1342","Pride and Prejudice","Jane Austen","https://www.gutenberg.org/ebooks/1342.txt.utf-8");
         DigitalService.savePosition("user",book,211);
+        var asset=ReadingStore.register("user",book);ReadingStore.save("user",asset,211,1000,false,"overview-test",15);
         DigitalService.addBookmark("user",book,211);
         DigitalService.addBookmark("user",book,211);
         if(!DigitalService.bookmarks("user",book).contains(211))throw new AssertionError("Bookmark missing");

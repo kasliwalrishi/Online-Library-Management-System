@@ -1,44 +1,219 @@
 package library;
 
-import javax.swing.*;
-import javax.swing.table.DefaultTableModel;
 import java.awt.*;
-import java.sql.*;
+import java.util.*;
+import javax.swing.*;
 
-/** Responsive dashboard for the existing catalogue and circulation data. */
 final class ModernDashboard extends JFrame {
-    private final String username; private final boolean admin;
-    private final CardLayout cards = new CardLayout(); private final JPanel pages = new JPanel(cards);
-    private final JLabel heading = new JLabel("Overview");
-    private final java.util.List<JButton> navigationButtons = new java.util.ArrayList<>();
-    private final JPanel sidebar = new JPanel(); private OverviewPanel overview;
-    private final JTable books = new JTable(), loans = new JTable(), members = new JTable();
-    private final JTextField search = new JTextField();
-    ModernDashboard(String username, boolean admin) {
-        super("Library | Dashboard"); this.username=username; this.admin=admin; setDefaultCloseOperation(EXIT_ON_CLOSE); setSize(1180,760); setMinimumSize(new Dimension(850,580)); setLocationRelativeTo(null);
-        JPanel root=new JPanel(new BorderLayout()); sidebar.setBackground(Color.WHITE); sidebar.setPreferredSize(new Dimension(220,0)); sidebar.setBorder(BorderFactory.createEmptyBorder(30,18,25,18)); sidebar.setLayout(new BoxLayout(sidebar,BoxLayout.Y_AXIS));
-        JLabel logo=new JLabel("LIBRARY / ONE"); logo.setForeground(new Color(106,79,126)); logo.setFont(logo.getFont().deriveFont(Font.BOLD,17f)); sidebar.add(logo); sidebar.add(Box.createVerticalStrut(42));
-        nav("Overview"); nav(admin?"Books":"Browse Books"); nav("Digital Library"); nav(admin?"Circulation":"My Borrows"); if(admin) { nav("Members"); JButton tools=new JButton("Classic admin tools"); tools.setAlignmentX(Component.LEFT_ALIGNMENT); tools.setMaximumSize(new Dimension(Integer.MAX_VALUE,42)); tools.setHorizontalAlignment(SwingConstants.LEFT); tools.setBackground(Color.WHITE); tools.setForeground(new Color(106,96,116)); tools.addActionListener(e->new Adminboard()); sidebar.add(tools); } sidebar.add(Box.createVerticalGlue()); nav("Logout"); root.add(sidebar,BorderLayout.WEST);
-        JPanel content=new JPanel(new BorderLayout()); content.setBackground(new Color(242,240,246)); JPanel top=new JPanel(new BorderLayout()); top.setBackground(Color.WHITE); top.setBorder(BorderFactory.createEmptyBorder(22,32,22,32)); heading.setFont(heading.getFont().deriveFont(Font.BOLD,24f)); top.add(heading,BorderLayout.WEST); JLabel profile=new JLabel(username+"  ·  "+(admin?"Administrator":"Member")); profile.setForeground(new Color(100,116,139)); top.add(profile,BorderLayout.EAST); content.add(top,BorderLayout.NORTH);
-        pages.setBackground(new Color(242,240,246)); pages.setBorder(BorderFactory.createEmptyBorder(28,32,28,32)); overview = new OverviewPanel(username, admin); pages.add(overview,"Overview"); pages.add(new DigitalLibrary(username),"Digital Library"); pages.add(catalog(),admin?"Books":"Browse Books"); pages.add(circulation(),admin?"Circulation":"My Borrows"); if(admin)pages.add(memberPage(),"Members"); content.add(pages,BorderLayout.CENTER);root.add(content);setContentPane(root);setVisible(true);
+  private final String username;
+  private final boolean admin;
+  private final CardLayout layout = new CardLayout();
+  private final JPanel pages = Ui.panel(layout);
+  private final JPanel sidebar = new Ui.Card(new BorderLayout());
+  private final JPanel nav = Ui.panel(new GridLayout(0, 1, 0, 6));
+  private final Map<String, JButton> buttons = new LinkedHashMap<>();
+  private final Map<String, JComponent> loaded = new HashMap<>();
+  private final JLabel heading = Ui.title("Overview", 22);
+  private final JTextField search = new JTextField();
+  private boolean dark;
+
+  ModernDashboard(String username, boolean admin) {
+    super("Library One | " + (admin ? "Admin" : "Member"));
+    this.username = username;
+    this.admin = admin;
+    setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+    setMinimumSize(new Dimension(1050, 700));
+    setSize(1440, 900);
+    setLocationRelativeTo(null);
+    JPanel root = new JPanel(new BorderLayout(20, 0));
+    root.setBackground(Ui.BG);
+    root.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+    sidebar.setPreferredSize(new Dimension(245, 0));
+    JPanel brand = Ui.panel(new GridLayout(0, 1, 0, 8));
+    brand.add(Ui.title("LIBRARY / ONE", 20));
+    brand.add(Ui.muted(admin ? "Administration" : "Your reading space"));
+    brand.setBorder(BorderFactory.createEmptyBorder(8, 4, 28, 4));
+    sidebar.add(brand, BorderLayout.NORTH);
+    JPanel mid = Ui.panel(new BorderLayout());
+    mid.add(nav, BorderLayout.NORTH);
+    sidebar.add(Ui.scroll(mid));
+    root.add(sidebar, BorderLayout.WEST);
+    addNav("Overview", "home");
+    addNav("Physical Library", "book");
+    addNav("Digital Library", "book");
+    addNav("Library Ebooks", "book");
+    addNav("Book Discovery", "book");
+    addNav("Continue Reading", "book");
+    addNav("Favourites", "heart");
+    addNav("Reading History", "chart");
+    addNav("Recommendations", "book");
+    addNav(admin ? "Circulation" : "My Borrows", "book");
+    addNav("Reservations", "book");
+    addNav("Notifications", "book");
+    if (admin) {
+      addNav("Authors", "user");
+      addNav("Genres", "book");
+      addNav("Members", "user");
+      addNav("Content Management", "book");
+      addNav("Overdue Books", "chart");
+      addNav("Reports & Audit", "chart");
+      addNav("Settings", "book");
     }
-    private void nav(String label){ JButton b=new JButton(label); b.setAlignmentX(Component.LEFT_ALIGNMENT); b.setMaximumSize(new Dimension(Integer.MAX_VALUE,42)); b.setHorizontalAlignment(SwingConstants.LEFT); b.setBackground(Color.WHITE); b.setForeground(new Color(106,96,116)); b.setBorder(BorderFactory.createEmptyBorder(8,12,8,12)); navigationButtons.add(b); if(label.equals("Overview")) { b.setBackground(new Color(111,85,128)); b.setForeground(Color.WHITE); } b.addActionListener(e->{for(JButton item:navigationButtons){item.setBackground(Color.WHITE);item.setForeground(new Color(106,96,116));} b.setBackground(new Color(111,85,128)); b.setForeground(Color.WHITE); if(label.equals("Logout")){dispose();new Login();return;} heading.setText(label); cards.show(pages,label); if(label.equals("Overview"))refreshOverview(); else if(label.equals("Books")||label.equals("Browse Books"))loadBooks(); else if(label.equals("Members"))loadMembers(); else if(!label.equals("Digital Library"))loadLoans();}); sidebar.add(b);sidebar.add(Box.createVerticalStrut(4)); }
-    private JPanel catalog(){ JPanel p=page(); JPanel top=new JPanel(new BorderLayout(12,0)); top.setOpaque(false); search.putClientProperty("JTextField.placeholderText","Search titles, authors or genres"); JButton go=new JButton("Search"); go.addActionListener(e->loadBooks()); search.addActionListener(e->loadBooks()); top.add(search);top.add(go,BorderLayout.EAST);p.add(top,BorderLayout.NORTH);setupTable(books);p.add(new JScrollPane(books),BorderLayout.CENTER);JPanel actions=new JPanel(new FlowLayout(FlowLayout.LEFT));actions.setOpaque(false); if(admin){JButton add=new JButton("Add book");add.addActionListener(e->addBook()); actions.add(add);JButton edit=new JButton("Edit book");edit.addActionListener(e->editBook());actions.add(edit);}else{JButton borrow=new JButton("Borrow selected");borrow.addActionListener(e->borrow());actions.add(borrow);}p.add(actions,BorderLayout.SOUTH);return p; }
-    private JPanel circulation(){JPanel p=page(); setupTable(loans);p.add(new JScrollPane(loans),BorderLayout.CENTER);JPanel actions=new JPanel(new FlowLayout(FlowLayout.LEFT));actions.setOpaque(false);JButton refresh=new JButton("Refresh");refresh.addActionListener(e->loadLoans());actions.add(refresh);JButton ret=new JButton("Return selected");ret.addActionListener(e->returnBook());actions.add(ret);p.add(actions,BorderLayout.SOUTH);return p;}
-    private JPanel memberPage(){JPanel p=page();setupTable(members);p.add(new JScrollPane(members),BorderLayout.CENTER);JButton manage=new JButton("Manage members");manage.addActionListener(e->new MemberManagement());JPanel bottom=new JPanel(new FlowLayout(FlowLayout.LEFT));bottom.setOpaque(false);bottom.add(manage);JButton toggle=new JButton("Activate / deactivate member");toggle.addActionListener(e->toggleMember());bottom.add(toggle);p.add(bottom,BorderLayout.SOUTH);return p;}
-    private JPanel page(){JPanel p=new JPanel(new BorderLayout(0,16));p.setOpaque(false);return p;}
-    private void setupTable(JTable t){t.setRowHeight(34);t.setAutoCreateRowSorter(true);t.setFillsViewportHeight(true);t.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);}
-    private DefaultTableModel model(String... names){return new DefaultTableModel(names,0){public boolean isCellEditable(int r,int c){return false;}};}
-    private void error(Exception e){JOptionPane.showMessageDialog(this,e.getMessage(),"Database error",JOptionPane.ERROR_MESSAGE);}
-    private void refreshOverview(){ overview.refresh(); }
-    private static String escape(String s){return s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;");}
-    private void loadBooks(){DefaultTableModel m=model("ID","Title","Author","Genre","Copies","Status");try(Connection c=DatabaseManager.getConnection();PreparedStatement p=c.prepareStatement("SELECT id,title,author,genre,num_of_books,availability FROM books WHERE title LIKE ? OR author LIKE ? OR genre LIKE ? ORDER BY title")){for(int i=1;i<=3;i++)p.setString(i,"%"+search.getText().trim()+"%");try(ResultSet r=p.executeQuery()){while(r.next())m.addRow(new Object[]{r.getInt(1),r.getString(2),r.getString(3),r.getString(4),r.getInt(5),r.getBoolean(6)&&r.getInt(5)>0?"Available":"Unavailable"});}}catch(SQLException e){error(e);}books.setModel(m);}
-    private void loadLoans(){DefaultTableModel m=model("ID","Member","Book","Borrowed","Due","Status");String sql="SELECT br.id,u.username,b.title,br.borrow_date,br.return_date,br.status FROM borrowings br JOIN users u ON u.id=br.user_id JOIN books b ON b.id=br.book_id"+(admin?"":" WHERE u.username=?")+" ORDER BY br.id DESC";try(Connection c=DatabaseManager.getConnection();PreparedStatement p=c.prepareStatement(sql)){if(!admin)p.setString(1,username);try(ResultSet r=p.executeQuery()){while(r.next())m.addRow(new Object[]{r.getInt(1),r.getString(2),r.getString(3),r.getDate(4),r.getDate(5),r.getString(6)});}}catch(SQLException e){error(e);}loans.setModel(m);}
-    private void loadMembers(){if(!admin)return;DefaultTableModel m=model("ID","Username","Email","Role","Status");try(Connection c=DatabaseManager.getConnection();PreparedStatement p=c.prepareStatement("SELECT id,username,email,is_admin,active FROM users ORDER BY username");ResultSet r=p.executeQuery()){while(r.next())m.addRow(new Object[]{r.getInt(1),r.getString(2),r.getString(3),r.getBoolean(4)?"Admin":"Member",r.getBoolean(5)?"Active":"Inactive"});}catch(SQLException e){error(e);}members.setModel(m);}
-    private void toggleMember(){if(!admin)return;int id=selected(members);if(id<0)return;int row=members.getSelectedRow();String action="Active".equals(members.getValueAt(row,4))?"Deactivate":"Activate";if(JOptionPane.showConfirmDialog(this,action+" this member account?","Confirm",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;new SwingWorker<Void,Void>(){protected Void doInBackground()throws Exception{MemberAccounts.toggle(username,id);return null;}protected void done(){try{get();loadMembers();}catch(Exception e){Throwable t=e;while(t.getCause()!=null)t=t.getCause();JOptionPane.showMessageDialog(ModernDashboard.this,t.getMessage(),"Member account",JOptionPane.ERROR_MESSAGE);}}}.execute();}
-    private int selected(JTable t){int i=t.getSelectedRow();if(i<0){JOptionPane.showMessageDialog(this,"Select a row first.");return -1;}return ((Number)t.getValueAt(i,0)).intValue();}
-    private void borrow(){int id=selected(books);if(id<0)return; int row=books.getSelectedRow();new BorrowManager(username,id,books.getValueAt(row,1).toString(),books.getValueAt(row,2).toString());}
-    private void returnBook(){int id=selected(loans);if(id<0)return; try(Connection c=DatabaseManager.getConnection()){c.setAutoCommit(false);try{int book;String sql="SELECT br.book_id FROM borrowings br JOIN users u ON u.id=br.user_id WHERE br.id=? AND br.status IN ('borrowed','overdue')"+(admin?"":" AND u.username=?")+" FOR UPDATE";try(PreparedStatement p=c.prepareStatement(sql)){p.setInt(1,id);if(!admin)p.setString(2,username);try(ResultSet r=p.executeQuery()){if(!r.next())throw new SQLException("Loan is already returned or unavailable.");book=r.getInt(1);}}try(PreparedStatement p=c.prepareStatement("UPDATE borrowings SET status='returned' WHERE id=?")){p.setInt(1,id);p.executeUpdate();}try(PreparedStatement p=c.prepareStatement("UPDATE books SET num_of_books=num_of_books+1,availability=1 WHERE id=?")){p.setInt(1,book);p.executeUpdate();}c.commit();}catch(SQLException e){c.rollback();throw e;}loadLoans();JOptionPane.showMessageDialog(this,"Book returned.");}catch(SQLException e){error(e);}}
-    private void addBook(){bookForm(false);} private void editBook(){bookForm(true);}
-    private void bookForm(boolean edit){int id=edit?selected(books):-1;if(edit&&id<0)return;int row=books.getSelectedRow();JTextField title=new JTextField(edit?books.getValueAt(row,1).toString():""),author=new JTextField(edit?books.getValueAt(row,2).toString():""),genre=new JTextField(edit?String.valueOf(books.getValueAt(row,3)):""),copies=new JTextField(edit?books.getValueAt(row,4).toString():"1");Object[] form={"Title",title,"Author",author,"Genre",genre,"Available copies",copies};if(JOptionPane.showConfirmDialog(this,form,edit?"Edit book":"Add book",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;try{int n=Integer.parseInt(copies.getText());if(n<0||title.getText().isBlank()||author.getText().isBlank())throw new IllegalArgumentException("Enter a title, author and non-negative copies.");try(Connection c=DatabaseManager.getConnection();PreparedStatement p=c.prepareStatement(edit?"UPDATE books SET title=?,author=?,genre=?,num_of_books=?,availability=? WHERE id=?":"INSERT INTO books(title,author,genre,num_of_books,availability) VALUES (?,?,?,?,?)")){p.setString(1,title.getText().trim());p.setString(2,author.getText().trim());p.setString(3,genre.getText().trim());p.setInt(4,n);p.setBoolean(5,n>0);if(edit)p.setInt(6,id);p.executeUpdate();}loadBooks();}catch(Exception e){error(e);}}
+    addNav("Profile", "user");
+    JButton logout = Ui.button("Log out", this::logout);
+    sidebar.add(logout, BorderLayout.SOUTH);
+    JPanel content = Ui.panel(new BorderLayout(0, 20));
+    Ui.Card top = new Ui.Card(new BorderLayout(20, 0));
+    JPanel left = Ui.panel(new BorderLayout(15, 0));
+    JPanel titleArea = Ui.panel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+    JButton collapse =
+        Ui.button(
+            "Menu",
+            () -> {
+              sidebar.setVisible(!sidebar.isVisible());
+              root.revalidate();
+            });
+    titleArea.add(collapse);
+    titleArea.add(heading);
+    left.add(titleArea, BorderLayout.WEST);
+    search.putClientProperty("JTextField.placeholderText", "Search the physical catalog...");
+    search.setPreferredSize(new Dimension(300, 36));
+    search.addActionListener(
+        e -> {
+          showPage("Physical Library");
+          ((PhysicalCatalog) loaded.get("Physical Library")).search(search.getText());
+        });
+    left.add(search);
+    top.add(left);
+    JButton profile = Ui.button(username + "  v", () -> {});
+    profile.setIcon(Ui.icon("user"));
+    JPopupMenu menu = new JPopupMenu();
+    JMenuItem my = new JMenuItem("My profile"),
+        theme = new JMenuItem("Switch light / dark"),
+        out = new JMenuItem("Log out");
+    my.addActionListener(e -> showPage("Profile"));
+    theme.addActionListener(
+        e -> {
+          dark = !dark;
+          if (dark) Theme.dark();
+          else Theme.install();
+          root.setBackground(dark ? new Color(29, 29, 35) : Ui.BG);
+          SwingUtilities.updateComponentTreeUI(this);
+          showPage(heading.getText());
+        });
+    out.addActionListener(e -> logout());
+    menu.add(my);
+    menu.add(theme);
+    menu.addSeparator();
+    menu.add(out);
+    profile.addActionListener(e -> menu.show(profile, 0, profile.getHeight()));
+    top.add(profile, BorderLayout.EAST);
+    content.add(top, BorderLayout.NORTH);
+    content.add(pages);
+    root.add(content);
+    setContentPane(root);
+    showPage("Overview");
+    setVisible(true);
+  }
+
+  private void addNav(String title, String icon) {
+    JButton b = Ui.button(title, () -> showPage(title));
+    b.setIcon(Ui.icon(icon));
+    b.setHorizontalAlignment(SwingConstants.LEFT);
+    b.setMargin(new Insets(7, 10, 7, 10));
+    b.setBorderPainted(false);
+    b.setBackground(new Color(UIManager.getColor("Panel.background").getRGB()));
+    b.setForeground(Ui.MUTED);
+    buttons.put(title, b);
+    nav.add(b);
+  }
+
+  void showPage(String name) {
+    for (var e : buttons.entrySet()) {
+      boolean selected = e.getKey().equals(name);
+      e.getValue()
+          .setBackground(
+              selected ? Ui.PURPLE : new Color(UIManager.getColor("Panel.background").getRGB()));
+      e.getValue()
+          .setForeground(selected ? Color.WHITE : dark ? new Color(205, 198, 216) : Ui.MUTED);
+      e.getValue()
+          .putClientProperty(
+              "FlatLaf.style",
+              selected
+                  ? "hoverBackground:#7E638F;focusedBackground:#6F5580"
+                  : dark
+                      ? "hoverBackground:#48424D;focusedBackground:#48424D"
+                      : "hoverBackground:#EEEAF3;focusedBackground:#EEEAF3");
+    }
+    heading.setText(name);
+    JComponent page = loaded.get(name);
+    if (page == null) {
+      switch (name) {
+        case "Overview":
+          page = new OverviewPanel(username, admin);
+          break;
+        case "Physical Library":
+          page = new PhysicalCatalog(username, admin);
+          break;
+        case "Digital Library":
+          page = new DigitalLibrary(username);
+          break;
+        case "Book Discovery":
+          page = new MetadataPanel(username, admin);
+          break;
+        case "Library Ebooks":
+        case "Recommendations":
+        case "Continue Reading":
+        case "Favourites":
+          page = new ShelfPanel(username, name);
+          break;
+        case "Reading History":
+          page = new ShelfPanel(username, "History");
+          break;
+        case "Notifications":
+          page = new NotificationPanel(username);
+          break;
+        case "Profile":
+          page = new ProfilePanel(username);
+          break;
+        case "Settings":
+          page = new PolicyPanel(username);
+          break;
+        case "Authors":
+          page = new TaxonomyPanel(username, true);
+          break;
+        case "Genres":
+          page = new TaxonomyPanel(username, false);
+          break;
+        case "Members":
+          page = new AdminPanel(username, "Members");
+          break;
+        case "Content Management":
+          page = new AdminPanel(username, "Content");
+          break;
+        case "Reports & Audit":
+          page = new AdminPanel(username, "Reports");
+          break;
+        default:
+          page = new ActivityPanel(username, admin, name);
+      }
+      loaded.put(name, page);
+      pages.add(page, name);
+    } else {
+      if (page instanceof OverviewPanel p) p.refresh();
+      if (page instanceof PhysicalCatalog p) p.refresh();
+      if (page instanceof ShelfPanel p) p.refresh();
+      if (page instanceof ActivityPanel p) p.refresh();
+      if (page instanceof AdminPanel p) p.refresh();
+      if (page instanceof NotificationPanel p) p.refresh();
+    }
+    layout.show(pages, name);
+  }
+
+  private void logout() {
+    for (Window w : getOwnedWindows())
+      w.dispatchEvent(new java.awt.event.WindowEvent(w, java.awt.event.WindowEvent.WINDOW_CLOSING));
+    dispose();
+    new Login();
+  }
 }

@@ -1,55 +1,192 @@
 package library;
 
-import javax.swing.*;
 import java.awt.*;
 import java.awt.event.*;
-import java.util.List;
+import javax.swing.*;
 
 final class DigitalLibrary extends JPanel {
-    private final String username;
-    private final JTextField query=new JTextField();
-    private final JLabel status=new JLabel("Search public-domain books to begin.");
-    private final JPanel results=new JPanel();
-    private final JButton previous=new JButton("Previous"),next=new JButton("Next"),find=new JButton("Search");
-    private int page=1; private String term=""; private String provider;
-    private static final java.util.concurrent.ExecutorService COVER_DOWNLOADS = java.util.concurrent.Executors.newFixedThreadPool(3, task -> { Thread thread = new Thread(task, "library-covers"); thread.setDaemon(true); return thread; });
-    DigitalLibrary(String username){
-        super(new BorderLayout(0,16));this.username=username;setOpaque(false);
-        JPanel header=new JPanel(new BorderLayout(10,10));header.setOpaque(false);JLabel intro=new JLabel("<html><b>Digital Library</b><br>Search Gutenberg and Gutendex. Check rights in your location.</html>");header.add(intro,BorderLayout.NORTH);
-        JPanel search=new JPanel(new BorderLayout(8,0));search.setOpaque(false);query.putClientProperty("JTextField.placeholderText","Search by title or author");search.add(query); JPanel searchActions=new JPanel(new FlowLayout(FlowLayout.RIGHT,8,0)); searchActions.setOpaque(false); searchActions.add(find); JButton byId=new JButton("Open Gutenberg ID"); byId.addActionListener(e->openById()); searchActions.add(byId); search.add(searchActions,BorderLayout.EAST);header.add(search);add(header,BorderLayout.NORTH);
-        results.setOpaque(false);results.setLayout(new BoxLayout(results,BoxLayout.Y_AXIS));JScrollPane scroll=new JScrollPane(results);scroll.setBorder(null);scroll.getViewport().setOpaque(false);scroll.setOpaque(false);add(scroll);
-        JPanel footer=new JPanel(new BorderLayout());footer.setOpaque(false);footer.add(status);JPanel controls=new JPanel(new FlowLayout(FlowLayout.RIGHT));controls.setOpaque(false);controls.add(previous);controls.add(next);footer.add(controls,BorderLayout.EAST);add(footer,BorderLayout.SOUTH);
-        previous.setEnabled(false);next.setEnabled(false);find.addActionListener(e->{term=query.getText().trim();page=1;provider=null;load();});query.addActionListener(e->find.doClick());previous.addActionListener(e->{if(page>1){page--;load();}});next.addActionListener(e->{page++;load();});
-    }
-    private void load(){find.setEnabled(false);previous.setEnabled(false);next.setEnabled(false);status.setText("Loading books…");final int requestedPage=page;final String requestedTerm=term;final String requestedProvider=provider;
-        new SwingWorker<DigitalService.Page,Void>(){protected DigitalService.Page doInBackground() throws Exception{return DigitalService.search(requestedTerm,requestedPage,requestedProvider);}protected void done(){find.setEnabled(true);try{DigitalService.Page data=get();provider=data.source();results.removeAll();for(DigitalService.Book b:data.books())results.add(bookCard(b));results.revalidate();results.repaint();previous.setEnabled(page>1);next.setEnabled(data.hasNext());status.setText("Page "+page+" · "+data.books().size()+" titles - "+data.source()+(data.cached()?" · offline cache":""));}catch(Exception ex){previous.setEnabled(page>1);status.setText("Could not load this page. Try again or search a cached page.");JOptionPane.showMessageDialog(DigitalLibrary.this,root(ex),"Digital library",JOptionPane.ERROR_MESSAGE);}}}.execute();
-    }
-    private JPanel bookCard(DigitalService.Book b){JPanel card=new JPanel(new BorderLayout(15,0));card.setBackground(Color.WHITE);card.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0,0,1,0,new Color(235,232,240)),BorderFactory.createEmptyBorder(16,18,16,18)));card.setMaximumSize(new Dimension(Integer.MAX_VALUE,110));JLabel cover=new JLabel("No cover",SwingConstants.CENTER);cover.setForeground(new Color(130,120,140));cover.setPreferredSize(new Dimension(56,76));card.add(cover,BorderLayout.WEST);COVER_DOWNLOADS.execute(()->{try{var image=DigitalService.cover(b);var icon=new ImageIcon(image.getScaledInstance(52,74,Image.SCALE_SMOOTH));SwingUtilities.invokeLater(()->{cover.setIcon(icon);cover.setText("");});}catch(Exception ignored){}});JPanel info=new JPanel(new GridLayout(2,1,0,5));info.setOpaque(false);JLabel title=new JLabel(b.title());title.setFont(title.getFont().deriveFont(Font.BOLD,15f));JLabel author=new JLabel(b.author()+"  ·  Gutenberg text - rights vary by location");author.setForeground(new Color(111,103,121));info.add(title);info.add(author);card.add(info);JButton open=new JButton("Read");open.addActionListener(e->open(b));card.add(open,BorderLayout.EAST);return card;}
-    private void openById() {
-        String id=JOptionPane.showInputDialog(this,"Project Gutenberg book ID (for example, 1342):");
-        if(id==null)return;
-        id=id.trim();
-        if(!id.matches("[1-9][0-9]{0,7}")){JOptionPane.showMessageDialog(this,"Enter a numeric Gutenberg book ID.");return;}
-        open(new DigitalService.Book(id,"Gutenberg #"+id,"Project Gutenberg","https://www.gutenberg.org/ebooks/"+id+".txt.utf-8"));
-    }
-    private void open(DigitalService.Book b){status.setText("Opening "+b.title()+"…");find.setEnabled(false);new SwingWorker<Object[],Void>(){protected Object[] doInBackground()throws Exception{return new Object[]{DigitalService.text(b),DigitalService.loadPosition(username,b)};}protected void done(){find.setEnabled(true);try{Object[] data=get();status.setText("Ready");new Reader(SwingUtilities.getWindowAncestor(DigitalLibrary.this),username,b,(String)data[0],(int)data[1]);}catch(Exception ex){status.setText("Could not open book.");JOptionPane.showMessageDialog(DigitalLibrary.this,root(ex),"Reader",JOptionPane.ERROR_MESSAGE);}}}.execute();}
-    private static String root(Throwable e){while(e.getCause()!=null)e=e.getCause();return e.getMessage();}
-    private static final class Reader extends JDialog {
-        private final JTextArea text=new JTextArea();private final JScrollPane scroll;private final String username;private final DigitalService.Book book;private final JLabel progress=new JLabel();private int size=17;private boolean restored;
-        private final javax.swing.Timer autosave = new javax.swing.Timer(1500, e -> save());
-        private static final java.util.concurrent.ExecutorService SAVES = java.util.concurrent.Executors.newSingleThreadExecutor(task -> {Thread thread=new Thread(task,"library-progress");thread.setDaemon(true);return thread;});
-        Reader(Window owner,String username,DigitalService.Book book,String content,int position){super(owner,book.title(),ModalityType.MODELESS);this.username=username;this.book=book;setSize(850,700);setMinimumSize(new Dimension(600,400));setLocationRelativeTo(owner);setLayout(new BorderLayout());
-            JPanel toolbar=new JPanel(new FlowLayout(FlowLayout.LEFT,10,8));JButton small=new JButton("A−"),large=new JButton("A+"),find=new JButton("Find"),save=new JButton("Save position"),mark=new JButton("Bookmark"),marks=new JButton("Bookmarks");small.addActionListener(e->font(-1));large.addActionListener(e->font(1));find.addActionListener(e->findText());save.addActionListener(e->save());mark.addActionListener(e->bookmark());marks.addActionListener(e->showBookmarks());toolbar.add(small);toolbar.add(large);toolbar.add(find);toolbar.add(save);toolbar.add(mark);toolbar.add(marks);toolbar.add(progress);add(toolbar,BorderLayout.NORTH);
-            text.setEditable(false);text.setLineWrap(true);text.setWrapStyleWord(true);text.setMargin(new Insets(30,55,30,55));text.setBackground(new Color(255,253,249));text.setForeground(new Color(39,37,43));text.setFont(new Font("Serif",Font.PLAIN,size));text.setText(content);text.setCaretPosition(0);scroll=new JScrollPane(text);scroll.setBorder(null);add(scroll);
-            autosave.setRepeats(false);scroll.getVerticalScrollBar().addAdjustmentListener(e->{if(restored){updateProgress();autosave.restart();}});addWindowListener(new WindowAdapter(){public void windowClosing(WindowEvent e){autosave.stop();save();}});setDefaultCloseOperation(DISPOSE_ON_CLOSE);setVisible(true);
-            SwingUtilities.invokeLater(()->{try{int offset=Math.min(Math.max(0,position),text.getDocument().getLength());Rectangle r=text.modelToView2D(offset).getBounds();scroll.getViewport().setViewPosition(new Point(0,Math.max(0,r.y-4)));}catch(Exception ignored){}restored=true;updateProgress();});
+  private final String username;
+  private final JTextField query = new JTextField();
+  private final JLabel status = new JLabel("Search public-domain books to begin.");
+  private final Ui.Grid results = new Ui.Grid(210, 350);
+  private final JButton previous = new JButton("Previous"),
+      next = new JButton("Next"),
+      find = new JButton("Search");
+  private int page = 1;
+  private String term = "";
+  private String provider = "Project Gutenberg OPDS";
+  private static final java.util.concurrent.ExecutorService COVER_DOWNLOADS =
+      java.util.concurrent.Executors.newFixedThreadPool(
+          3,
+          task -> {
+            Thread thread = new Thread(task, "library-covers");
+            thread.setDaemon(true);
+            return thread;
+          });
+
+  DigitalLibrary(String username) {
+    super(new BorderLayout(0, 16));
+    this.username = username;
+    setOpaque(false);
+    JPanel header = new JPanel(new BorderLayout(10, 10));
+    header.setOpaque(false);
+    JLabel intro =
+        new JLabel(
+            "<html><b>Digital Library</b><br>Search Gutenberg and Gutendex. Check rights in your"
+                + " location.</html>");
+    header.add(intro, BorderLayout.NORTH);
+    JPanel search = new JPanel(new BorderLayout(8, 0));
+    search.setOpaque(false);
+    query.putClientProperty("JTextField.placeholderText", "Search by title or author");
+    search.add(query);
+    JPanel searchActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+    searchActions.setOpaque(false);
+    searchActions.add(find);
+    JButton byId = new JButton("Open Gutenberg ID");
+    byId.addActionListener(e -> openById());
+    searchActions.add(byId);
+    search.add(searchActions, BorderLayout.EAST);
+    header.add(search);
+    add(header, BorderLayout.NORTH);
+    results.setOpaque(false);
+    JScrollPane scroll = new JScrollPane(results);
+    scroll.setBorder(null);
+    scroll.getViewport().setOpaque(false);
+    scroll.setOpaque(false);
+    add(scroll);
+    JPanel footer = new JPanel(new BorderLayout());
+    footer.setOpaque(false);
+    footer.add(status);
+    JPanel controls = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+    controls.setOpaque(false);
+    controls.add(previous);
+    controls.add(next);
+    footer.add(controls, BorderLayout.EAST);
+    add(footer, BorderLayout.SOUTH);
+    previous.setEnabled(false);
+    next.setEnabled(false);
+    find.addActionListener(
+        e -> {
+          term = query.getText().trim();
+          page = 1;
+          provider = "Project Gutenberg OPDS";
+          load();
+        });
+    query.addActionListener(e -> find.doClick());
+    previous.addActionListener(
+        e -> {
+          if (page > 1) {
+            page--;
+            load();
+          }
+        });
+    next.addActionListener(
+        e -> {
+          page++;
+          load();
+        });
+    search("");
+  }
+
+  private void load() {
+    find.setEnabled(false);
+    previous.setEnabled(false);
+    next.setEnabled(false);
+    status.setText("Loading books…");
+    final int requestedPage = page;
+    final String requestedTerm = term;
+    final String requestedProvider = provider;
+    new SwingWorker<DigitalService.Page, Void>() {
+      protected DigitalService.Page doInBackground() throws Exception {
+        return DigitalService.search(requestedTerm, requestedPage, requestedProvider);
+      }
+
+      protected void done() {
+        find.setEnabled(true);
+        try {
+          DigitalService.Page data = get();
+          provider = data.source();
+          results.removeAll();
+          for (DigitalService.Book b : data.books()) results.add(bookCard(b));
+          results.revalidate();
+          results.repaint();
+          previous.setEnabled(page > 1);
+          next.setEnabled(data.hasNext());
+          status.setText(
+              "Page "
+                  + page
+                  + " · "
+                  + data.books().size()
+                  + " titles - "
+                  + data.source()
+                  + (data.cached() ? " · offline cache" : ""));
+        } catch (Exception ex) {
+          previous.setEnabled(page > 1);
+          status.setText("Could not load this page. Try again or search a cached page.");
+          JOptionPane.showMessageDialog(
+              DigitalLibrary.this, root(ex), "Digital library", JOptionPane.ERROR_MESSAGE);
         }
-        private void bookmark(){int offset=position();SAVES.execute(()->{try{DigitalService.addBookmark(username,book,offset);SwingUtilities.invokeLater(()->progress.setText("Bookmark saved"));}catch(Exception e){SwingUtilities.invokeLater(()->JOptionPane.showMessageDialog(this,root(e),"Could not save bookmark",JOptionPane.ERROR_MESSAGE));}});}
-        private void showBookmarks(){new SwingWorker<java.util.List<Integer>,Void>(){protected java.util.List<Integer> doInBackground()throws Exception{return DigitalService.bookmarks(username,book);}protected void done(){try{var list=get();if(list.isEmpty()){JOptionPane.showMessageDialog(Reader.this,"No bookmarks yet.");return;}String[] choices=list.stream().map(n->"Position "+n+" ("+(text.getDocument().getLength()==0?0:(int)((long)n*100/text.getDocument().getLength()))+"%)").toArray(String[]::new);Object selected=JOptionPane.showInputDialog(Reader.this,"Choose a bookmark:","Bookmarks",JOptionPane.PLAIN_MESSAGE,null,choices,choices[0]);if(selected==null)return;int index=java.util.Arrays.asList(choices).indexOf(selected);int offset=Math.min(list.get(index),text.getDocument().getLength());Rectangle r=text.modelToView2D(offset).getBounds();scroll.getViewport().setViewPosition(new Point(0,Math.max(0,r.y-4)));}catch(Exception e){JOptionPane.showMessageDialog(Reader.this,root(e),"Bookmarks",JOptionPane.ERROR_MESSAGE);}}}.execute();}
-        private void font(int delta){size=Math.max(12,Math.min(30,size+delta));text.setFont(text.getFont().deriveFont((float)size));}
-        private void findText(){String term=JOptionPane.showInputDialog(this,"Find text:");if(term==null||term.isEmpty())return;int start=Math.max(0,text.getSelectionEnd());int i=text.getText().toLowerCase(java.util.Locale.ROOT).indexOf(term.toLowerCase(java.util.Locale.ROOT),start);if(i<0&&start>0)i=text.getText().toLowerCase(java.util.Locale.ROOT).indexOf(term.toLowerCase(java.util.Locale.ROOT));if(i<0){JOptionPane.showMessageDialog(this,"No match found.");return;}text.requestFocusInWindow();text.select(i,i+term.length());}
-        private int position(){Point p=scroll.getViewport().getViewPosition();return Math.max(0,text.viewToModel2D(new Point(p.x+text.getInsets().left,p.y+4)));}
-        private void updateProgress(){int len=text.getDocument().getLength();var bar=scroll.getVerticalScrollBar();boolean bottom=bar.getValue()+bar.getVisibleAmount()>=bar.getMaximum();progress.setText(len==0?"0%":(bottom?100:Math.min(99,(int)((long)position()*100/len)))+"%");}
-        private void save(){if(!restored)return;int offset=position();SAVES.execute(()->{try{DigitalService.savePosition(username,book,offset);}catch(Exception e){SwingUtilities.invokeLater(()->JOptionPane.showMessageDialog(Reader.this,root(e),"Could not save position",JOptionPane.ERROR_MESSAGE));}});}
+      }
+    }.execute();
+  }
+
+  private JPanel bookCard(DigitalService.Book b) {
+    Ui.Card card = new Ui.Card(new BorderLayout(0, 10));
+    card.add(CoverViews.cover(b.title(), b.id(), "gutenberg", 140, 180), BorderLayout.NORTH);
+    JPanel info = Ui.panel(new GridLayout(0, 1, 0, 4));
+    info.add(new JLabel("<html><b>" + Ui.escape(b.title()) + "</b></html>"));
+    info.add(Ui.muted(b.author()));
+    info.add(Ui.muted("Gutenberg text edition"));
+    card.add(info);
+    JPanel buttons = Ui.panel(new GridLayout(1, 2, 8, 0));
+    buttons.add(Ui.button("Read", () -> open(b)));
+    buttons.add(
+        Ui.button(
+            "Favourite",
+            () ->
+                Ui.work(
+                    this,
+                    () -> {
+                      var a = ReadingStore.register(username, b);
+                      ReadingStore.favourite(username, a.id());
+                      return true;
+                    },
+                    v -> status.setText("Favourites updated"))));
+    card.add(buttons, BorderLayout.SOUTH);
+    return card;
+  }
+
+  void search(String text) {
+    query.setText(text);
+    term = text;
+    page = 1;
+    provider = "Project Gutenberg OPDS";
+    load();
+  }
+
+  private void openById() {
+    String id = JOptionPane.showInputDialog(this, "Project Gutenberg book ID (for example, 1342):");
+    if (id == null) return;
+    id = id.trim();
+    if (!id.matches("[1-9][0-9]{0,7}")) {
+      JOptionPane.showMessageDialog(this, "Enter a numeric Gutenberg book ID.");
+      return;
     }
+    open(
+        new DigitalService.Book(
+            id,
+            "Gutenberg #" + id,
+            "Project Gutenberg",
+            "https://www.gutenberg.org/ebooks/" + id + ".txt.utf-8"));
+  }
+
+  private void open(DigitalService.Book b) {
+    Ui.work(
+        this, () -> ReadingStore.register(username, b), a -> EbookReader.open(this, username, a));
+  }
+
+  private static String root(Throwable e) {
+    while (e.getCause() != null) e = e.getCause();
+    return e.getMessage();
+  }
 }
