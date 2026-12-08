@@ -1,0 +1,8 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {"label": "Library: run development", "type": "shell", "command": "powershell", "args": ["-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/run-dev.ps1"], "problemMatcher": []},
+    {"label": "Library: build", "type": "shell", "command": "powershell", "args": ["-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/run-dev.ps1", "-BuildOnly"], "group": "build", "problemMatcher": []},
+    {"label": "Library: test development", "type": "shell", "command": "powershell", "args": ["-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/test-dev.ps1"], "group": "test", "problemMatcher": []}
+  ]
+}

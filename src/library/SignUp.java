@@ -107,7 +107,7 @@ public class SignUp extends JFrame {
 
                     JOptionPane.showMessageDialog(SignUp.this, "Account created successfully!", "Success", JOptionPane.PLAIN_MESSAGE);
                     dispose();
-                    new Login().setVisible(true);
+                    Login.open();
                 }
 
             } catch (SQLException ex) {
@@ -120,7 +120,7 @@ public class SignUp extends JFrame {
         @Override
         public void actionPerformed(ActionEvent e) {
             dispose();
-            new Login().setVisible(true);
+            Login.open();
         }
     }
 }
