@@ -469,14 +469,21 @@ public final class StandaloneWorkflowUiTest {
 
   private static void configureLoanPeriod(ModernDashboard admin) throws Exception {
     int original = Circulation.policy().days();
+    // A fresh panel displays 14 before its SwingWorker loads the stored policy.
+    // Use a distinct fixture value so the wait observes the completed load,
+    // rather than letting a slow runner overwrite our edit with that load.
+    int loadedDays = original == 15 ? 16 : 15;
+    try (var connection = DatabaseManager.getConnection()) {
+      Store.update(connection, "UPDATE library_policy SET loan_days=? WHERE id=1", loadedDays);
+    }
     edt(() -> { admin.showPage("Settings"); return null; });
     waitFor(() -> find(admin, JButton.class, "Save policy") != null, "Admin borrowing settings");
     java.util.List<JSpinner> spinners = all(admin).stream()
         .filter(JSpinner.class::isInstance).map(JSpinner.class::cast).toList();
-    waitFor(() -> spinners.size() >= 3 && Integer.valueOf(original).equals(spinners.get(1).getValue()),
+    waitFor(() -> spinners.size() >= 3 && Integer.valueOf(loadedDays).equals(spinners.get(1).getValue()),
         "loaded maximum loan period");
     JSpinner maxPeriod = spinners.get(1);
-    int changed = original == 365 ? 364 : original + 1;
+    int changed = loadedDays + 1;
     edt(() -> { maxPeriod.setValue(changed); return null; });
     dismissMessage("Policy saved", () -> button(admin, "Save policy").doClick());
     waitFor(() -> Circulation.policy().days() == changed, "saved maximum loan period");
