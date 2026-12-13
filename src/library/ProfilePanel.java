@@ -138,8 +138,8 @@ final class ProfilePanel extends JPanel {
               throw new SQLException("Current password is incorrect.");
             if (Store.update(
                     c,
-                    "UPDATE users SET password=?,must_change_password=FALSE WHERE id=? AND BINARY"
-                        + " password=BINARY ?",
+                    "UPDATE users SET password=?,must_change_password=FALSE WHERE id=? AND "
+                        + Store.passwordMatch(c),
                     Passwords.hash(value),
                     u.id(),
                     stored)

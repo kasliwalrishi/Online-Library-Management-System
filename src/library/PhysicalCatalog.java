@@ -67,7 +67,7 @@ final class PhysicalCatalog extends JPanel {
                 c,
                 "SELECT * FROM books WHERE archived=FALSE AND (title LIKE ? OR author LIKE ?) AND"
                     + " (?='All genres' OR genre=?) AND (?=0 OR (?=1 AND num_of_books>0 AND"
-                    + " availability=1) OR (?=2 AND (num_of_books=0 OR availability=0))) ORDER BY"
+                    + " availability=TRUE) OR (?=2 AND (num_of_books=0 OR availability=FALSE))) ORDER BY"
                     + " title",
                 "%" + q + "%",
                 "%" + q + "%",
@@ -128,7 +128,16 @@ final class PhysicalCatalog extends JPanel {
             admin ? "Edit" : available ? "Borrow" : "Reserve",
             () -> {
               if (admin) edit(r);
-              else if (available) new BorrowManager(user, id, title, author);
+              else if (available)
+                new BorrowManager(
+                    SwingUtilities.getWindowAncestor(this),
+                    user,
+                    id,
+                    title,
+                    author,
+                    Store.str(r, "genre"),
+                    Store.str(r, "cover_url"),
+                    copies);
               else
                 Ui.work(
                     this,

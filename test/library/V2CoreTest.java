@@ -34,7 +34,7 @@ public final class V2CoreTest {
 
   public static void main(String[] args) throws Exception {
     try (Connection c = DatabaseManager.getConnection()) {
-      check("proj2_lms_v2_dev".equals(c.getCatalog()), "Development database required");
+      check("proj2_lms_v2_dev".equals(c.getCatalog()) || c.getMetaData().getURL().startsWith("jdbc:h2:mem:library_compatibility"), "Development database required");
     }
     Setup.initialize();
     Setup.initialize();
@@ -112,21 +112,15 @@ public final class V2CoreTest {
     try (Connection c = DatabaseManager.getConnection()) {
       Store.update(
           c,
-          "UPDATE borrowings SET return_date=DATE_SUB(CURDATE(),INTERVAL 3 DAY) WHERE id=?",
-          nextLoan);
+          "UPDATE borrowings SET return_date=? WHERE id=?",
+          java.sql.Date.valueOf(LocalDate.now().minusDays(3)), nextLoan);
     }
     rejects(() -> Circulation.renew(second, nextLoan), "Overdue loan renewed");
     Circulation.returnLoan(second, nextLoan);
-    var returned =
-        Store.query(
-                "SELECT returned_at,fee_rate*DATEDIFF(returned_at,return_date) AS fine FROM"
-                    + " borrowings WHERE id=?",
-                nextLoan)
-            .get(0);
-    check(
-        returned.get("returned_at") != null
-            && ((java.math.BigDecimal) returned.get("fine")).signum() > 0,
-        "Return or fine missing");
+    try (Connection c=DatabaseManager.getConnection()) {
+      var returned=Store.rows(c,"SELECT returned_at,fee_rate*" + Store.overdueDays(c,"returned_at","return_date") + " AS fine FROM borrowings WHERE id=?",nextLoan).get(0);
+      check(returned.get("returned_at")!=null && ((java.math.BigDecimal)returned.get("fine")).signum()>0,"Return or fine missing");
+    }
     Path txt = folder.resolve("reader.txt"),
         html = folder.resolve("reader.html"),
         pdf = folder.resolve("reader.pdf"),

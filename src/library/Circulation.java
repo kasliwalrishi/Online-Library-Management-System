@@ -23,6 +23,19 @@ final class Circulation {
     }
   }
 
+  static void validateDueDate(LocalDate due, Policy policy, LocalDate today) throws SQLException {
+    if (due == null) throw new SQLException("Choose a return date.");
+    if (policy == null || policy.days < 0)
+      throw new SQLException("The library borrowing period is not configured correctly.");
+    if (due.isBefore(today) || due.isAfter(today.plusDays(policy.days)))
+      throw new SQLException(
+          "Choose a return date from today through "
+              + today.plusDays(policy.days)
+              + " (the current maximum is "
+              + policy.days
+              + " days).");
+  }
+
   static void borrow(String username, int book, LocalDate due) throws SQLException {
     try (Connection c = DatabaseManager.getConnection()) {
       c.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
@@ -31,10 +44,7 @@ final class Circulation {
         var user = Store.require(c, username, false);
         Store.rows(c, "SELECT id FROM users WHERE id=? FOR UPDATE", user.id());
         Policy policy = policy(c);
-        LocalDate today = LocalDate.now();
-        if (due == null || due.isBefore(today) || due.isAfter(today.plusDays(policy.days)))
-          throw new SQLException(
-              "Due date must be within the " + policy.days + " day loan period.");
+        validateDueDate(due, policy, LocalDate.now());
         var b = Store.rows(c, "SELECT * FROM books WHERE id=? FOR UPDATE", book);
         if (b.isEmpty()
             || Store.bool(b.get(0), "archived")
@@ -131,8 +141,8 @@ final class Circulation {
               .isEmpty()) throw new SQLException("This book has a reservation queue.");
           Store.update(
               c,
-              "UPDATE borrowings SET return_date=DATE_ADD(return_date,INTERVAL 7"
-                  + " DAY),renewals=renewals+1 WHERE id=?",
+              "UPDATE borrowings SET return_date=?,renewals=renewals+1 WHERE id=?",
+              java.sql.Date.valueOf(((java.sql.Date) r.get("return_date")).toLocalDate().plusDays(7)),
               loan);
         } else {
           Store.update(

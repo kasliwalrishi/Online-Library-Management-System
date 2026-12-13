@@ -19,7 +19,7 @@ final class PolicyPanel extends JPanel {
         Ui.form(
             "Maximum active physical loans",
             limit,
-            "Loan duration (days)",
+            "Maximum borrowing period (days)",
             days,
             "Renewals allowed (+7 days each)",
             renew,

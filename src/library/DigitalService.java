@@ -17,7 +17,7 @@ final class DigitalService {
   record Page(java.util.List<Book> books, boolean hasNext, boolean cached, String source) {}
 
   private static final Path CACHE =
-      Paths.get(System.getProperty("user.home"), ".library-one", "cache");
+      (DatabaseManager.isStandalone() ? AppPaths.data() : AppPaths.legacy()).resolve("cache");
   private static final HttpClient HTTP =
       HttpClient.newBuilder()
           .version(HttpClient.Version.HTTP_1_1)

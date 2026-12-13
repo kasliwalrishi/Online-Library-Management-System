@@ -9,6 +9,7 @@ public final class Login extends JFrame {
   private final JPasswordField password = new JPasswordField();
   private final JComboBox<String> role = new JComboBox<>(new String[] {"Member", "Admin"});
   private final JButton submit = new JButton("Sign in");
+  private final JButton fillFirstRun = new JButton("Use first-run Admin");
   private final JLabel message = new JLabel(" ");
 
   static void open() {
@@ -23,12 +24,12 @@ public final class Login extends JFrame {
   private Login() {
     super("Library | Sign in");
     setDefaultCloseOperation(EXIT_ON_CLOSE);
-    setMinimumSize(new Dimension(800, 520));
-    setSize(980, 620);
+    setMinimumSize(new Dimension(800, 580));
+    setSize(980, 680);
     setLocationRelativeTo(null);
     JPanel shell = new JPanel(new GridLayout(1, 2));
     JPanel brand = new JPanel();
-    brand.setBackground(new Color(103, 79, 120));
+    brand.setBackground(Ui.PURPLE);
     brand.setLayout(new BoxLayout(brand, BoxLayout.Y_AXIS));
     brand.setBorder(BorderFactory.createEmptyBorder(90, 55, 70, 55));
     JLabel name = new JLabel("LIBRARY / ONE");
@@ -49,15 +50,14 @@ public final class Login extends JFrame {
     brand.add(Box.createVerticalStrut(22));
     brand.add(caption);
     JPanel area = new JPanel(new GridBagLayout());
-    area.setBackground(Color.WHITE);
+    area.setBackground(UIManager.getColor("Panel.background"));
     JPanel form = new JPanel();
-    form.setBackground(Color.WHITE);
+    form.setOpaque(false);
     form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
-    form.setPreferredSize(new Dimension(320, 390));
+    form.setPreferredSize(new Dimension(360, 520));
     JLabel title = new JLabel("Welcome back");
     title.setFont(title.getFont().deriveFont(Font.BOLD, 29f));
-    JLabel sub = new JLabel("Sign in to continue to your library");
-    sub.setForeground(new Color(100, 116, 139));
+    JLabel sub = Ui.muted("Sign in to continue to your library");
     for (JComponent comp : new JComponent[] {title, sub, user, password, role, submit, message})
       comp.setAlignmentX(Component.LEFT_ALIGNMENT);
     form.add(title);
@@ -67,6 +67,26 @@ public final class Login extends JFrame {
     addField(form, "Username", user);
     addField(form, "Password", password);
     addField(form, "Sign in as", role);
+    Ui.Card firstRun = new Ui.Card(new BorderLayout(10, 6));
+    firstRun.setBorder(BorderFactory.createEmptyBorder(11, 13, 11, 13));
+    firstRun.add(new JLabel(Ui.svgIcon("shield", 22)), BorderLayout.WEST);
+    JPanel tip = Ui.panel(new GridLayout(0, 1, 0, 4));
+    tip.add(new JLabel("New library? Admin sign-in: admin / admin123"));
+    tip.add(Ui.muted("Choose a new password at first sign-in."));
+    firstRun.add(tip, BorderLayout.CENTER);
+    fillFirstRun.addActionListener(e -> {
+      user.setText("admin");
+      password.setText("admin123");
+      role.setSelectedIndex(1);
+      password.requestFocusInWindow();
+    });
+    fillFirstRun.setAlignmentX(Component.LEFT_ALIGNMENT);
+    Ui.styleSecondary(fillFirstRun);
+    firstRun.add(fillFirstRun, BorderLayout.SOUTH);
+    firstRun.setAlignmentX(Component.LEFT_ALIGNMENT);
+    form.add(Box.createVerticalStrut(4));
+    form.add(firstRun);
+    form.add(Box.createVerticalStrut(10));
     submit.setAlignmentX(Component.LEFT_ALIGNMENT);
     submit.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
     submit.setBackground(Ui.PURPLE);
@@ -86,6 +106,8 @@ public final class Login extends JFrame {
     shell.add(brand);
     shell.add(area);
     setContentPane(shell);
+    Ui.fitWindow(this, new Dimension(980, 680), new Dimension(800, 580));
+    setLocationRelativeTo(null);
     setVisible(true);
     submit.setEnabled(false);
     message.setText("Preparing database…");
@@ -102,8 +124,7 @@ public final class Login extends JFrame {
           submit.setEnabled(true);
         } catch (Exception ex) {
           message.setText("Database setup failed");
-          JOptionPane.showMessageDialog(
-              Login.this, root(ex), "Database error", JOptionPane.ERROR_MESSAGE);
+          Ui.message(Login.this, "Database setup failed", root(ex), JOptionPane.ERROR_MESSAGE);
         }
       }
     }.execute();
@@ -154,21 +175,19 @@ public final class Login extends JFrame {
           new ModernDashboard(name, admin);
         } catch (Exception ex) {
           message.setText("Sign in failed.");
-          JOptionPane.showMessageDialog(Login.this, root(ex), "Error", JOptionPane.ERROR_MESSAGE);
+          Ui.message(Login.this, "Sign-in failed", root(ex), JOptionPane.ERROR_MESSAGE);
         }
       }
     }.execute();
   }
 
   private void changePassword(String name, String old, boolean admin) {
-    JPasswordField field = new JPasswordField();
-    if (JOptionPane.showConfirmDialog(
-            this, field, "Set a new password (8+ characters)", JOptionPane.OK_CANCEL_OPTION)
-        != JOptionPane.OK_OPTION) {
+    String next = Ui.promptPassword(
+        this, "Choose a new password", "Use 8 or more characters. You’ll use it to sign in next time.", "Set password");
+    if (next == null) {
       message.setText("Password change required.");
       return;
     }
-    String next = new String(field.getPassword());
     Ui.work(
         this,
         () -> {

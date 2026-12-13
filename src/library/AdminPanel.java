@@ -83,7 +83,7 @@ final class AdminPanel extends JPanel {
                         ? "SELECT * FROM digital_assets ORDER BY id DESC"
                         : selected.equals("Physical loans")
                             ? "SELECT"
-                                  + " br.*,u.username,b.title,GREATEST(0,DATEDIFF(COALESCE(returned_at,IF(status='returned',return_date,CURDATE())),return_date))*fee_rate"
+                                  + " br.*,u.username,b.title,GREATEST(0," + Store.overdueDays(c,"CASE WHEN status='returned' THEN COALESCE(returned_at,return_date) ELSE CURRENT_DATE END","return_date") + ")*fee_rate"
                                   + " AS late_fee FROM borrowings br JOIN users u ON"
                                   + " u.id=br.user_id JOIN books b ON b.id=br.book_id ORDER BY"
                                   + " br.id DESC"
@@ -329,9 +329,7 @@ final class AdminPanel extends JPanel {
     if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
     Path path = chooser.getSelectedFile().toPath();
     if (Files.exists(path)
-        && JOptionPane.showConfirmDialog(
-                this, "Replace existing file?", "Export", JOptionPane.YES_NO_OPTION)
-            != JOptionPane.YES_OPTION) return;
+        && !Ui.confirm(this, "Replace export?", "A file with this name already exists. Replace it?", "Keep existing", "Replace file")) return;
     var snapshot = new ArrayList<>(rows);
     Ui.work(
         this,
@@ -343,25 +341,29 @@ final class AdminPanel extends JPanel {
   }
 
   private void backup(boolean restore) {
-    JFileChooser chooser = new JFileChooser();
+    JFileChooser chooser;
+    try {
+      Path folder = AppPaths.data().resolve("backups");
+      Files.createDirectories(folder);
+      chooser = new JFileChooser(folder.toFile());
+    } catch (java.io.IOException e) {
+      Ui.error(this, e);
+      return;
+    }
     chooser.setSelectedFile(new java.io.File("library-backup.zip"));
     int result = restore ? chooser.showOpenDialog(this) : chooser.showSaveDialog(this);
     if (result != JFileChooser.APPROVE_OPTION) return;
     Path path = chooser.getSelectedFile().toPath();
     if (restore
-        && JOptionPane.showConfirmDialog(
-                this,
-                "Restore missing records from this backup? Existing IDs will not be overwritten."
-                    + " ZIP backups include uploaded ebooks; legacy JSON backups need their"
-                    + " original files.",
-                "Restore",
-                JOptionPane.YES_NO_OPTION)
-            != JOptionPane.YES_OPTION) return;
+        && !Ui.confirm(
+            this,
+            "Restore from backup?",
+            "Restore missing records only. Existing IDs will not be overwritten. ZIP backups include uploaded ebooks; legacy JSON backups need their original files.",
+            "Cancel",
+            "Restore")) return;
     if (!restore
         && Files.exists(path)
-        && JOptionPane.showConfirmDialog(
-                this, "Replace this backup file?", "Backup", JOptionPane.YES_NO_OPTION)
-            != JOptionPane.YES_OPTION) return;
+        && !Ui.confirm(this, "Replace backup?", "A backup file with this name already exists. Replace it?", "Keep existing", "Replace file")) return;
     Ui.work(
         this,
         () -> {

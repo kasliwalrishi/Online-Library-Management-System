@@ -7,3 +7,5 @@ screenshots-verification/
 nbproject/private/
 Receipt_*.txt
 LibraryReport.txt
+
+target/

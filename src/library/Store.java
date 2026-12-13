@@ -4,6 +4,20 @@ import java.sql.*;
 import java.util.*;
 
 final class Store {
+  static java.nio.file.Path uploadRoot(Connection c) throws SQLException {
+    return (c.getMetaData().getDatabaseProductName().equalsIgnoreCase("H2") ? AppPaths.data() : AppPaths.legacy()).resolve("uploads").resolve(c.getCatalog());
+  }
+
+  static String overdueDays(Connection c, String end, String due) throws SQLException {
+    return c.getMetaData().getDatabaseProductName().equalsIgnoreCase("H2")
+        ? "DATEDIFF('DAY'," + due + "," + end + ")" : "DATEDIFF(" + end + "," + due + ")";
+  }
+
+  static String passwordMatch(Connection c) throws SQLException {
+    return c.getMetaData().getDatabaseProductName().equalsIgnoreCase("H2")
+        ? "password=?" : "BINARY password=BINARY ?";
+  }
+
   record User(int id, String name, boolean admin) {}
 
   static User require(Connection c, String username, boolean admin) throws SQLException {

@@ -22,9 +22,7 @@ final class ModernDashboard extends JFrame {
     this.username = username;
     this.admin = admin;
     setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-    setMinimumSize(new Dimension(1050, 700));
-    setSize(1440, 900);
-    setLocationRelativeTo(null);
+    Ui.fitWindow(this, new Dimension(1440, 900), new Dimension(900, 620));
     root.setBackground(Theme.workspace());
     root.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
     sidebar.setPreferredSize(new Dimension(245, 0));
@@ -93,8 +91,11 @@ final class ModernDashboard extends JFrame {
     my.addActionListener(e -> showPage("Profile"));
     theme.addActionListener(e -> switchTheme());
     out.addActionListener(e -> logout());
+    JMenuItem about = new JMenuItem("About Library One");
+    about.addActionListener(e -> Ui.about(this));
     menu.add(my);
     menu.add(theme);
+    menu.add(about);
     menu.addSeparator();
     menu.add(out);
     profile.addActionListener(e -> menu.show(profile, 0, profile.getHeight()));
