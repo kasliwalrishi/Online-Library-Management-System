@@ -13,6 +13,7 @@ jobs:
   package:
     if: github.ref == 'refs/heads/feature/library-v2'
     runs-on: windows-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
@@ -24,17 +25,41 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
-      - name: Install WiX 3
+      - name: Ensure compatible WiX 3
         shell: pwsh
-        run: choco install wixtoolset --version=3.14.1 -y --no-progress
+        run: ./.github/scripts/ensure-wix3.ps1
+      - name: Verify packaging toolchain
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($tool in @('java.exe', 'javac.exe', 'jlink.exe', 'jpackage.exe')) {
+            $expected = Join-Path $env:JAVA_HOME "bin/$tool"
+            $actual = (Get-Command $tool -ErrorAction Stop).Source
+            if ($actual -ne $expected) { throw "$tool must come from JAVA_HOME: $actual" }
+          }
+          $version = & jpackage --version
+          if ($LASTEXITCODE -ne 0 -or $version -notmatch '^17\.') { throw "JDK 17 required: $version" }
+          & java -version
+          if ($LASTEXITCODE -ne 0) { throw 'Java is unavailable.' }
+          & mvn.cmd --batch-mode --version
+          if ($LASTEXITCODE -ne 0) { throw 'Maven is unavailable.' }
+          foreach ($tool in @('candle.exe', 'light.exe')) {
+            $path = (Get-Command $tool -ErrorAction Stop).Source
+            if ((Get-Item -LiteralPath $path).VersionInfo.FileMajorPart -ne 3) {
+              throw "WiX 3 required: $path"
+            }
+            Write-Host "$tool resolved to $path"
+          }
       - name: Test standalone workflows
         shell: pwsh
+        timeout-minutes: 10
         run: ./test-standalone.ps1 -Ui
       - name: Package Windows release
         shell: pwsh
-        run: |
-          $env:PATH="${env:ProgramFiles(x86)}\WiX Toolset v3.14\bin;$env:PATH"
-          ./package.ps1
+        run: ./package.ps1
+      - name: Verify release artifacts
+        shell: pwsh
+        run: ./.github/scripts/verify-windows-artifacts.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: LibraryOne-2.0-windows
