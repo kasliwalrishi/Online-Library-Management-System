@@ -116,6 +116,17 @@ public final class ReaderProgressUiTest {
     return edt(() -> (int) call(reader, "offset"));
   }
 
+  private static boolean sameRenderedLine(EbookReader reader, int actual, int expected)
+      throws Exception {
+    return edt(() -> {
+      JTextArea text = (JTextArea) field(reader, "text");
+      // The viewport restores the start of the saved visual line. Its character
+      // count depends on the runner's fonts, display size and scaling.
+      return javax.swing.text.Utilities.getRowStart(text, actual)
+          == javax.swing.text.Utilities.getRowStart(text, expected);
+    });
+  }
+
   private static double contrast(Color fg, Color bg) {
     double a = luminance(fg), b = luminance(bg);
     return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
@@ -155,7 +166,8 @@ public final class ReaderProgressUiTest {
     EbookReader first = edt(() -> new EbookReader(null, "user", asset, BookDocument.load(path), saved));
     waitReady(first);
     int restored = offset(first);
-    check(Math.abs(restored - savedOffset) <= (ext.equals("pdf") ? 0 : 80), ext + " saved position not restored: " + restored);
+    check(ext.equals("pdf") ? restored == savedOffset : sameRenderedLine(first, restored, savedOffset),
+        ext + " saved position not restored: " + restored);
 
     edt(() -> {
       first.setSize(760, 520);
@@ -180,7 +192,8 @@ public final class ReaderProgressUiTest {
     EbookReader reopened = edt(() -> new EbookReader(null, "user", asset, BookDocument.load(path), ReadingStore.progress("user", asset)));
     waitReady(reopened);
     int resumed = offset(reopened);
-    check(Math.abs(resumed - stored) <= (ext.equals("pdf") ? 0 : 100), ext + " position did not resume after reopen: " + resumed);
+    check(ext.equals("pdf") ? resumed == stored : sameRenderedLine(reopened, resumed, stored),
+        ext + " position did not resume after reopen: " + resumed);
     close(reopened);
   }
 
