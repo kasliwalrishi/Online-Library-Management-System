@@ -39,7 +39,7 @@ final class TaxonomyPanel extends JPanel {
                 c,
                 "SELECT DISTINCT "
                     + column
-                    + " AS value FROM books WHERE "
+                    + " AS item_name FROM books WHERE "
                     + column
                     + "<>'' ORDER BY "
                     + column);
@@ -47,7 +47,7 @@ final class TaxonomyPanel extends JPanel {
         },
         rows -> {
           model.clear();
-          for (var r : rows) model.addElement(Store.str(r, "value"));
+          for (var r : rows) model.addElement(Store.str(r, "item_name"));
         });
   }
 

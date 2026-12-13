@@ -267,7 +267,15 @@ refreshNotificationsButton.addActionListener(new RefreshNotificationsAction());
             if (availability.equals("No")) {
                 JOptionPane.showMessageDialog(Books.this, "This book is currently unavailable for borrowing.");
             } else {
-                new BorrowManager(username, bookId, bookTitle, bookAuthor).setVisible(true);
+                new BorrowManager(
+                    SwingUtilities.getWindowAncestor(Books.this),
+                    username,
+                    bookId,
+                    bookTitle,
+                    bookAuthor,
+                    (String) bookTable.getValueAt(selectedRow, 3),
+                    "",
+                    Integer.parseInt(bookTable.getValueAt(selectedRow, 4).toString()));
             }
         } else {
             JOptionPane.showMessageDialog(Books.this, "Please select a book to borrow.");

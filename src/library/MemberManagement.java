@@ -167,9 +167,7 @@ public MemberManagement() {
             }
 
             int memberId = (int) memberTable.getValueAt(selectedRow, 0);
-            int confirm = JOptionPane.showConfirmDialog(MemberManagement.this, "Are you sure you want to delete this member?", "Confirm Delete", JOptionPane.YES_NO_OPTION);
-
-            if (confirm == JOptionPane.YES_OPTION) {
+            if (Ui.confirm(MemberManagement.this, "Delete member?", "This removes the member account and can affect their access to the library.", "Keep member", "Delete member")) {
                 try (Connection conn = DatabaseManager.getConnection();
                      PreparedStatement stmt = conn.prepareStatement("DELETE FROM users WHERE id = ?")) {
 

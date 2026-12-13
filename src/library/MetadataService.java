@@ -40,7 +40,7 @@ final class MetadataService {
             : "https://openlibrary.org/search.json?q="
                 + q
                 + "&fields=key,title,author_name,isbn,cover_i,first_publish_year&limit=20";
-    Path dir = Paths.get(System.getProperty("user.home"), ".library-one", "metadata");
+    Path dir = (DatabaseManager.isStandalone() ? AppPaths.data() : AppPaths.legacy()).resolve("metadata");
     Files.createDirectories(dir);
     String hash =
         java.util.HexFormat.of()

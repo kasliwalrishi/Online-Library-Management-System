@@ -18,7 +18,7 @@ final class Auth {
         if (!Passwords.isHash(stored)) {
           try (PreparedStatement u =
               c.prepareStatement(
-                  "UPDATE users SET password=? WHERE id=? AND BINARY password=BINARY ?")) {
+                  "UPDATE users SET password=? WHERE id=? AND " + Store.passwordMatch(c))) {
             u.setString(1, Passwords.hash(pass));
             u.setInt(2, r.getInt("id"));
             u.setString(3, stored);
@@ -58,8 +58,8 @@ final class Auth {
       if (!Passwords.verify(old, hash)) throw new SQLException("Current password is incorrect.");
       if (Store.update(
               c,
-              "UPDATE users SET password=?,must_change_password=FALSE WHERE id=? AND BINARY"
-                  + " password=BINARY ?",
+              "UPDATE users SET password=?,must_change_password=FALSE WHERE id=? AND "
+                  + Store.passwordMatch(c),
               Passwords.hash(next),
               u.id(),
               hash)

@@ -31,7 +31,7 @@ public final class V2SafetyTest {
 
   public static void main(String[] args) throws Exception {
     try (Connection c = DatabaseManager.getConnection()) {
-      if (!"proj2_lms_v2_dev".equals(c.getCatalog()))
+      if (!"proj2_lms_v2_dev".equals(c.getCatalog()) && !c.getMetaData().getURL().startsWith("jdbc:h2:mem:library_compatibility"))
         throw new AssertionError("Development DB only");
     }
     Setup.initialize();

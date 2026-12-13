@@ -16,9 +16,9 @@ final class EbookReader extends JDialog {
   private final JScrollPane scroll;
   private final JProgressBar progress = new JProgressBar(0, 100);
   private final JComboBox<BookDocument.Chapter> chapters;
-  private int page, font = 19, seconds;
+  private int page, font = 19, seconds, lastPosition;
   private float zoom = 1.2f;
-  private boolean ready, closing, full;
+  private boolean ready, closing, full, preservePosition;
   private Rectangle normal;
   private final String session = UUID.randomUUID().toString();
   private final javax.swing.Timer timer;
@@ -48,14 +48,13 @@ final class EbookReader extends JDialog {
     this.asset = asset;
     this.document = document;
     setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
-    setSize(1050, 780);
-    setMinimumSize(new Dimension(800, 530));
-    setLocationRelativeTo(owner);
+    Ui.fitWindow(this, new Dimension(1050, 780), new Dimension(720, 500));
     setLayout(new BorderLayout());
     JPanel header = Ui.panel(new BorderLayout());
     header.setBorder(BorderFactory.createEmptyBorder(14, 18, 12, 18));
     header.add(Ui.title(asset.title(), 20), BorderLayout.NORTH);
-    JPanel toolbar = Ui.panel(new GridLayout(2, 6, 7, 8));
+    GridLayout toolbarLayout = new GridLayout(0, 6, 7, 8);
+    JPanel toolbar = Ui.panel(toolbarLayout);
     chapters = new JComboBox<>(document.chapters.toArray(BookDocument.Chapter[]::new));
     chapters.setPreferredSize(new Dimension(200, 32));
     toolbar.add(chapters);
@@ -79,6 +78,16 @@ final class EbookReader extends JDialog {
     JComboBox<String> theme = new JComboBox<>(new String[] {"Paper", "Sepia", "Night"});
     theme.addActionListener(e -> theme(theme.getSelectedIndex()));
     toolbar.add(theme);
+    toolbar.addComponentListener(
+        new ComponentAdapter() {
+          public void componentResized(ComponentEvent e) {
+            int columns = toolbar.getWidth() < 850 ? 3 : toolbar.getWidth() < 1180 ? 5 : 6;
+            if (toolbarLayout.getColumns() != columns) {
+              toolbarLayout.setColumns(columns);
+              toolbar.revalidate();
+            }
+          }
+        });
     header.add(toolbar);
     add(header, BorderLayout.NORTH);
     text.setEditable(false);
@@ -105,8 +114,25 @@ final class EbookReader extends JDialog {
         .getVerticalScrollBar()
         .addAdjustmentListener(
             e -> {
-              if (ready) update();
+              if (ready) {
+                update();
+                if (!preservePosition) lastPosition = offset();
+              }
             });
+    addComponentListener(
+        new ComponentAdapter() {
+          public void componentResized(ComponentEvent e) {
+            if (ready && !document.isPdf() && !closing) {
+              int saved = lastPosition;
+              preservePosition = true;
+              SwingUtilities.invokeLater(
+                  () -> {
+                    if (!closing) jump(saved);
+                    SwingUtilities.invokeLater(() -> preservePosition = false);
+                  });
+            }
+          }
+        });
     timer =
         new javax.swing.Timer(
             1000,
@@ -167,6 +193,7 @@ final class EbookReader extends JDialog {
   private void jump(int position) {
     if (closing) return;
     int p = Math.max(0, Math.min(Math.max(0, document.total() - 1), position));
+    lastPosition = p;
     if (document.isPdf()) {
       page = p;
       if (chapters.getSelectedIndex() != p) {
@@ -210,10 +237,15 @@ final class EbookReader extends JDialog {
       zoom = Math.max(.5f, Math.min(2.5f, zoom + delta * .15f));
       jump(page);
     } else {
-      int old = offset();
+      int old = lastPosition;
       font = Math.max(12, Math.min(32, font + delta));
       text.setFont(text.getFont().deriveFont((float) font));
-      SwingUtilities.invokeLater(() -> jump(old));
+      preservePosition = true;
+      SwingUtilities.invokeLater(
+          () -> {
+            jump(old);
+            SwingUtilities.invokeLater(() -> preservePosition = false);
+          });
     }
   }
 
@@ -226,6 +258,7 @@ final class EbookReader extends JDialog {
     text.setForeground(index == 2 ? new Color(232, 226, 215) : Ui.INK);
     image.setOpaque(true);
     image.setBackground(bg);
+    image.setForeground(index == 2 ? new Color(232, 226, 215) : Ui.INK);
     scroll.getViewport().setBackground(bg);
   }
 

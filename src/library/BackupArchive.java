@@ -12,7 +12,7 @@ final class BackupArchive {
     try (Connection c = DatabaseManager.getConnection()) {
       Store.require(c, actor, true);
       Path path =
-          Path.of(System.getProperty("user.home"), ".library-one", "uploads", c.getCatalog());
+          Store.uploadRoot(c);
       Files.createDirectories(path);
       return path.toRealPath();
     }

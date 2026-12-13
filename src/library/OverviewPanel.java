@@ -61,11 +61,11 @@ final class OverviewPanel extends JPanel {
           copies =
               count(
                   c,
-                  "SELECT COALESCE(SUM(num_of_books),0) FROM books WHERE availability=1 AND"
+                  "SELECT COALESCE(SUM(num_of_books),0) FROM books WHERE availability=TRUE AND"
                       + " archived=FALSE",
                   false,
                   username),
-          members = count(c, "SELECT COUNT(*) FROM users WHERE is_admin=0", false, username);
+          members = count(c, "SELECT COUNT(*) FROM users WHERE is_admin=FALSE", false, username);
       String condition = admin ? "" : " AND u.username=?";
       int loans =
           count(
@@ -94,19 +94,19 @@ final class OverviewPanel extends JPanel {
       int[] physical =
           monthly(
               c,
-              "SELECT DATE_FORMAT(b.borrow_date,'%Y-%m'), COUNT(*) FROM borrowings b JOIN users u"
+              "SELECT YEAR(b.borrow_date), MONTH(b.borrow_date), COUNT(*) FROM borrowings b JOIN users u"
                   + " ON u.id=b.user_id WHERE b.borrow_date>=?"
                   + condition
-                  + " GROUP BY 1",
+                  + " GROUP BY 1,2",
               !admin,
               username);
       int[] digital =
           monthly(
               c,
-              "SELECT DATE_FORMAT(p.started_at,'%Y-%m'), COUNT(*) FROM reading_sessions p JOIN"
+              "SELECT YEAR(p.started_at), MONTH(p.started_at), COUNT(*) FROM reading_sessions p JOIN"
                   + " users u ON u.id=p.user_id WHERE p.started_at>=?"
                   + condition
-                  + " GROUP BY 1",
+                  + " GROUP BY 1,2",
               !admin,
               username);
       return new Snapshot(titles, copies, loans, overdue, reads, members, physical, digital);
@@ -133,9 +133,9 @@ final class OverviewPanel extends JPanel {
       if (bind) p.setString(2, username);
       try (ResultSet r = p.executeQuery()) {
         while (r.next()) {
-          YearMonth month = YearMonth.parse(r.getString(1));
+          YearMonth month = YearMonth.of(r.getInt(1), r.getInt(2));
           long index = java.time.temporal.ChronoUnit.MONTHS.between(first, month);
-          if (index >= 0 && index < 6) values[(int) index] = r.getInt(2);
+          if (index >= 0 && index < 6) values[(int) index] = r.getInt(3);
         }
       }
     }

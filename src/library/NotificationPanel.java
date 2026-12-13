@@ -45,11 +45,11 @@ final class NotificationPanel extends JPanel {
       return Store.rows(
           c,
           "SELECT n.* FROM (SELECT"
-              + " CONCAT('loan:',br.id,':',br.return_date,':',IF(br.return_date<CURDATE(),'overdue','due'))"
-              + " AS event_key,b.title,CONCAT(IF(br.return_date<CURDATE(),'Overdue since ','Due on"
-              + " '),br.return_date) AS message FROM borrowings br JOIN books b ON b.id=br.book_id"
+              + " CONCAT('loan:',br.id,':',br.return_date,':',CASE WHEN br.return_date<CURDATE() THEN 'overdue' ELSE 'due' END)"
+              + " AS event_key,b.title,CONCAT(CASE WHEN br.return_date<CURDATE() THEN 'Overdue since ' ELSE 'Due on"
+              + " ' END,br.return_date) AS message FROM borrowings br JOIN books b ON b.id=br.book_id"
               + " WHERE br.user_id=? AND br.status<>'returned' AND"
-              + " br.return_date<=DATE_ADD(CURDATE(),INTERVAL 3 DAY) UNION ALL SELECT"
+              + " br.return_date<=CURRENT_DATE + INTERVAL '3' DAY UNION ALL SELECT"
               + " CONCAT('reservation:',r.id),b.title,'Your reserved copy is ready to borrow' FROM"
               + " reservations r JOIN books b ON b.id=r.book_id WHERE r.user_id=? AND"
               + " r.status='waiting' AND b.num_of_books>0 AND r.id=(SELECT MIN(q.id) FROM"

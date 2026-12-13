@@ -194,7 +194,7 @@ final class ReadingStore {
           throw new IllegalArgumentException("The file has no readable content.");
       }
       Path dir =
-          Paths.get(System.getProperty("user.home"), ".library-one", "uploads", c.getCatalog());
+          Store.uploadRoot(c);
       Files.createDirectories(dir);
       String id = UUID.randomUUID().toString();
       Path destination = dir.resolve(id + "." + ext.toLowerCase(Locale.ROOT));
@@ -234,7 +234,7 @@ final class ReadingStore {
       Path base;
       try (Connection c = DatabaseManager.getConnection()) {
         base =
-            Paths.get(System.getProperty("user.home"), ".library-one", "uploads", c.getCatalog())
+            Store.uploadRoot(c)
                 .toRealPath();
       }
       if (!file.startsWith(base))

@@ -128,9 +128,16 @@ public final class ThemeLifecycleTest {
   }
 
   public static void main(String[] args) throws Exception {
+    String isolated = System.getenv("LIBRARY_TEST_DIR");
+    if (isolated != null && !isolated.isBlank()) {
+      System.setProperty(
+          "library.one.dataDir", java.nio.file.Path.of(isolated, "theme-ui").toString());
+      DatabaseManager.standalone();
+    }
     try (Connection c = DatabaseManager.getConnection()) {
-      if (!"proj2_lms_v2_dev".equals(c.getCatalog()))
-        throw new AssertionError("Development database required");
+      if (!"proj2_lms_v2_dev".equals(c.getCatalog())
+          && !c.getMetaData().getURL().startsWith("jdbc:h2:file:"))
+        throw new AssertionError("Development MySQL or isolated H2 database required");
       Setup.initialize();
       for (boolean admin : new boolean[] {true, false}) {
         String name = admin ? "qa_theme_admin" : "qa_theme_member";

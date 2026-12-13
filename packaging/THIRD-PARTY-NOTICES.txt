@@ -1,0 +1,5 @@
+Library One includes the unmodified H2 Database Engine 2.3.232.
+H2 is available under the Mozilla Public License 2.0 or Eclipse Public License 1.0.
+Its license and disclaimer are included in H2-LICENSE.html; source and notices are available at https://h2database.com/.
+H2 is provided without warranty; see the license for the complete disclaimer.
+Other dependency notices are included in their respective JAR files.
