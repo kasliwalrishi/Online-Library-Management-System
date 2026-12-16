@@ -136,8 +136,4 @@ flowchart LR
 
 The installer and portable ZIP bundle a Java 17 runtime and the application dependencies. Standalone mode writes its H2 database and files under `%LOCALAPPDATA%\LibraryOne`; MySQL mode keeps its server database external and preserves existing uploads under `%USERPROFILE%\.library-one`. Application files install separately under `%LOCALAPPDATA%\LibraryOne-App`. Schema changes are additive; upgrades do not drop existing tables or reset accounts.
 
-## Original attribution
 
-Library One 2.0 is based on the original [Online Library Management System by Rishi Kasliwal](https://github.com/kasliwalrishi/Online-Library-Management-System). The original project uses Java Swing, FlatLaf and MySQL. This branch retains the existing project lineage and preserves the original and third-party notices included with the source or distribution.
-
-This development branch has not reset or merged `main`.
