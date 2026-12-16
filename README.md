@@ -6,7 +6,7 @@ Built with Java 17, Swing and FlatLaf, Library One provides a simple graphical i
 
 Unlike a website, Library One runs directly on your computer. You can try it without setting up a database server by choosing Standalone mode.
 
-[**Download Library One for Windows (.exe)**](downloads/LibraryOne-Setup-2.0.exe?raw=true) · [Screenshots](#screenshots) · [Run from source](#run-from-source-for-developers)
+[**Windows downloads — GitHub Releases**](https://github.com/kasliwalrishi/Online-Library-Management-System/releases) · [Screenshots](#screenshots) · [Run from source](#run-from-source-for-developers)
 
 > **Preview build:** Windows 11 (64-bit). The installer is unsigned. Standalone workflows have been tested on the developer's machine; a fresh Windows installation, live MySQL setup and upgrade/uninstall data preservation still require verification.
 
@@ -35,11 +35,11 @@ Unlike a website, Library One runs directly on your computer. You can try it wit
 
 ### Install in 3 steps
 
-1. Download **[LibraryOne-Setup-2.0.exe](downloads/LibraryOne-Setup-2.0.exe?raw=true)** (approximately 42 MB).
-2. Verify the download using the [SHA-256 checksum](downloads/SHA256SUMS.txt?raw=true), then double-click the installer and follow the installation prompts. As this installer is unsigned, Windows may show a security warning. Only run it if you trust its source and its checksum matches.
+1. Open [GitHub Releases](https://github.com/kasliwalrishi/Online-Library-Management-System/releases). If a release is available, expand **Assets** and download `LibraryOne-Setup-2.0.exe`.
+2. Download `SHA256SUMS.txt` from the same release, verify the installer checksum, then double-click the EXE and follow the installation prompts. The installer is unsigned; Windows may display a security warning. Only run it if you trust its source and its checksum matches.
 3. Open **LibraryOne** from the desktop shortcut or the Windows Start menu.
 
-If you downloaded the complete project ZIP instead, extract it and open the `downloads` folder to find the installer.
+> **Download availability:** If no EXE is listed under release assets, the installer is not yet available for download. Use the [source-code installation](#run-from-source-for-developers) below until an installer is published.
 
 <details>
 <summary>How do I verify the installer?</summary>
@@ -50,7 +50,7 @@ Open PowerShell in the folder containing the downloaded installer and run:
 Get-FileHash -Algorithm SHA256 .\LibraryOne-Setup-2.0.exe
 ```
 
-Compare the displayed hash with [SHA256SUMS.txt](downloads/SHA256SUMS.txt?raw=true). The values must match. This verifies the file against the supplied copy; it does not replace publisher signing.
+Compare the displayed hash with `SHA256SUMS.txt` from the same release. The values must match. This verifies the file against the supplied copy; it does not replace publisher signing.
 
 </details>
 
@@ -205,7 +205,7 @@ java -cp "target/app/*" library.Library
 
 Maven downloads the required libraries during the first build. When the app opens, follow the first-time setup wizard. If you have already configured Library One on this Windows account, it may open the saved database instead. Use a fresh test database or separate user-data directory for development, rather than your real library.
 
-For the development branch's protected MySQL launcher, see [Developer notes](DEVELOPER_NOTES.md).
+For development on the `feature/library-v2` branch, the `run-dev.ps1` launcher uses the protected `proj2_lms_v2_dev` MySQL database and expects database credentials in the terminal environment.
 
 ### 4. Build a Windows distribution (optional)
 
@@ -215,13 +215,14 @@ On the `feature/library-v2` Git branch, install JDK 17, Maven and WiX Toolset 3.
 powershell -ExecutionPolicy Bypass -File .\package.ps1
 ```
 
-The script generates the installer, portable ZIP, SHA-256 manifest and release notes inside `dist/`. The included installer in `downloads/` is a separately supplied, ready-to-download copy. The portable ZIP is not included here; you can generate it with the packaging script.
+The script generates the installer, portable ZIP, SHA-256 manifest and release notes inside `dist/`.
+
+**Publishing a Windows installer (maintainer):** Create a [GitHub release](https://github.com/kasliwalrishi/Online-Library-Management-System/releases/new), attach `LibraryOne-Setup-2.0.exe` and its matching `SHA256SUMS.txt` as release assets, and publish the release. The Windows downloads link above will then lead visitors to your installer without changing this README.
 
 ## Project structure
 
 ```text
 Online-Library-Management-System/
-├── downloads/          # Windows installer and checksum
 ├── docs/images/        # Application screenshots
 ├── src/library/        # Java Swing screens and application logic
 ├── src/main/resources/ # Icons and other application resources
@@ -234,14 +235,14 @@ Online-Library-Management-System/
 ├── run-dev.ps1         # Development (MySQL) launcher
 ├── package.ps1         # Windows packaging script
 ├── README.md           # Getting started guide
-└── DEVELOPER_NOTES.md  # Detailed technical and testing notes
+└── RELEASE_NOTES.md    # Release details and known limitations
 ```
 
 ## Troubleshooting and important notes
 
 | Problem | What to do |
 | --- | --- |
-| I don't have Java or MySQL | Use the supplied Windows installer and select Standalone mode. |
+| I don't have Java or MySQL | Use the Windows installer once published and select Standalone mode. |
 | Windows shows a security warning | The installer is unsigned. Verify the checksum and trust the source before running it. |
 | I cannot log in | Check the selected role and username; if you changed the initial password, use the new one. |
 | I cannot connect to MySQL | Check that MySQL is running and that the host, port, database and user permissions are correct. |
@@ -260,7 +261,7 @@ The local database is not encrypted by the application. Keep your Windows accoun
 
 The original project records successful local Standalone database and Admin/Member UI tests. A separate clean Windows install, a successful live MySQL setup, and upgrade/uninstall data preservation remain unverified. This is a preview, not a verified production release.
 
-See [Developer notes](DEVELOPER_NOTES.md) and [Release notes](RELEASE_NOTES.md) for technical details, testing commands and known limitations.
+See [Release notes](RELEASE_NOTES.md) for more technical details and known limitations.
 
 ## Credits
 
